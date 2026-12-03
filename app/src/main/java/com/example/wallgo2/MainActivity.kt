@@ -313,20 +313,20 @@ fun LobbyScreen(
 /**
  * 실제 7x7 벽바둑 2 플레이 화면
  */
-@Composable
-fun GameScreen(
-    state: GameState,
-    isDarkTheme: Boolean,
-    onToggleTheme: () -> Unit,
-    onUpdateState: (GameState) -> Unit,
-    onExitToLobby: () -> Unit
-) {
-    // AI 턴 자동 실행 코루틴
+    // AI 턴 자동 실행 코루틴 (말 배치 단계 + 본 게임 이동/벽 설치 모두 지원)
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
 
-    LaunchedEffect(state.currentPlayer, state.phase) {
-        if (isCurrentAi && state.phase == TurnPhase.SELECT_AND_MOVE) {
+    LaunchedEffect(state.currentPlayer, state.phase, state.placementQueue.size) {
+        if (!isCurrentAi) return@LaunchedEffect
+
+        if (state.phase == TurnPhase.PLACEMENT) {
+            delay(450)
+            val pos = WallGoBot.choosePlacementPos(state)
+            if (pos != null) {
+                onUpdateState(WallGoEngine.applyPlacement(state, pos))
+            }
+        } else if (state.phase == TurnPhase.SELECT_AND_MOVE) {
             delay(550) // 자연스러운 봇 사고 시간 연출
             val action = WallGoBot.chooseBestAction(state)
             if (action != null) {
@@ -453,7 +453,12 @@ fun GameScreen(
                 onCellTap = { tappedPos ->
                     if (isCurrentAi || state.phase == TurnPhase.GAME_OVER) return@WallGoBoardCanvas
 
-                    if (state.phase == TurnPhase.SELECT_AND_MOVE) {
+                    if (state.phase == TurnPhase.PLACEMENT) {
+                        // 초기 말 배치 단계: 빈 칸을 터치하면 현재 순서의 말 배치
+                        if (state.pieces.none { it.pos == tappedPos }) {
+                            onUpdateState(WallGoEngine.applyPlacement(state, tappedPos))
+                        }
+                    } else if (state.phase == TurnPhase.SELECT_AND_MOVE) {
                         // 1. 이동 가능한 목표 칸을 터치한 경우 -> 이동 실행
                         val moveOption = validMoves.find { it.target == tappedPos }
                         if (moveOption != null && selectedPiece != null) {
