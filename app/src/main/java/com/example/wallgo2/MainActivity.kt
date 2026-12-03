@@ -3,14 +3,17 @@ package com.example.wallgo2
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
@@ -27,7 +30,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,7 @@ import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             var isDarkTheme by remember { mutableStateOf(true) }
@@ -88,22 +91,29 @@ fun WallGo2App(
         ) {
             var gameState by remember { mutableStateOf<GameState?>(null) }
 
-            if (gameState == null) {
-                LobbyScreen(
-                    isDarkTheme = isDarkTheme,
-                    onToggleTheme = onToggleTheme,
-                    onStartGame = { config ->
-                        gameState = WallGoEngine.createInitialState(config)
-                    }
-                )
-            } else {
-                GameScreen(
-                    state = gameState!!,
-                    isDarkTheme = isDarkTheme,
-                    onToggleTheme = onToggleTheme,
-                    onUpdateState = { gameState = it },
-                    onExitToLobby = { gameState = null }
-                )
+            // 상단 상태바 & 하단 내비게이션 바 영역 안전 패딩 적용
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+            ) {
+                if (gameState == null) {
+                    LobbyScreen(
+                        isDarkTheme = isDarkTheme,
+                        onToggleTheme = onToggleTheme,
+                        onStartGame = { config ->
+                            gameState = WallGoEngine.createInitialState(config)
+                        }
+                    )
+                } else {
+                    GameScreen(
+                        state = gameState!!,
+                        isDarkTheme = isDarkTheme,
+                        onToggleTheme = onToggleTheme,
+                        onUpdateState = { gameState = it },
+                        onExitToLobby = { gameState = null }
+                    )
+                }
             }
         }
     }
@@ -127,9 +137,10 @@ fun LobbyScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // 상단 헤더 & 테마 전환 버튼
         Row(
@@ -164,8 +175,8 @@ fun LobbyScreen(
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text("게임 설정", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
@@ -177,7 +188,7 @@ fun LobbyScreen(
                             FilterChip(
                                 selected = playerCount == count,
                                 onClick = { playerCount = count },
-                                label = { Text(label) },
+                                label = { Text(label, fontSize = 13.sp) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -270,6 +281,8 @@ fun LobbyScreen(
             }
         }
 
+        Spacer(modifier = Modifier.weight(1f))
+
         // 하단 시작 버튼
         Button(
             onClick = {
@@ -289,10 +302,10 @@ fun LobbyScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(54.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
-            Text("게임 시작하기", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("게임 시작하기", fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -347,7 +360,7 @@ fun GameScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -360,7 +373,7 @@ fun GameScreen(
             TextButton(onClick = onExitToLobby) {
                 Text("← 설정으로", fontWeight = FontWeight.Bold)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = { onUpdateState(WallGoEngine.createInitialState(state.config)) }) {
                     Icon(Icons.Default.Refresh, contentDescription = "다시 시작")
                 }
@@ -394,19 +407,21 @@ fun GameScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "${i + 1}P ($roleLabel)",
                             color = PlayerColors[i],
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = 12.sp
                         )
                         Text(
                             text = "${score}칸",
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp
+                            fontSize = 15.sp
                         )
                     }
                 }
@@ -416,57 +431,67 @@ fun GameScreen(
         // 현재 진행 안내 배너
         Text(
             text = state.statusMessage,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 4.dp)
+            modifier = Modifier.padding(vertical = 2.dp)
         )
 
-        // 중앙 7x7 벽바둑 보드판
-        WallGoBoardCanvas(
-            state = state,
-            isDarkTheme = isDarkTheme,
-            validMoves = validMoves,
-            availableWalls = availableWalls,
-            onCellTap = { tappedPos ->
-                if (isCurrentAi || state.phase == TurnPhase.GAME_OVER) return@WallGoBoardCanvas
+        // 중앙 7x7 벽바둑 보드판 (남은 세로 공간에 맞춰 자동으로 정사각형 크기 조절)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            WallGoBoardCanvas(
+                state = state,
+                isDarkTheme = isDarkTheme,
+                validMoves = validMoves,
+                availableWalls = availableWalls,
+                onCellTap = { tappedPos ->
+                    if (isCurrentAi || state.phase == TurnPhase.GAME_OVER) return@WallGoBoardCanvas
 
-                if (state.phase == TurnPhase.SELECT_AND_MOVE) {
-                    // 1. 이동 가능한 목표 칸을 터치한 경우 -> 이동 실행
-                    val moveOption = validMoves.find { it.target == tappedPos }
-                    if (moveOption != null && selectedPiece != null) {
-                        onUpdateState(WallGoEngine.applyMove(state, selectedPiece.id, moveOption))
-                        return@WallGoBoardCanvas
-                    }
-                    // 2. 내 기물을 터치한 경우 -> 선택 전환
-                    val myPiece = state.pieces.find { it.pos == tappedPos && it.owner == state.currentPlayer }
-                    if (myPiece != null) {
-                        onUpdateState(
-                            state.copy(
-                                selectedPieceId = myPiece.id,
-                                statusMessage = "${state.currentPlayer + 1}P: 이동할 위치를 선택하세요."
+                    if (state.phase == TurnPhase.SELECT_AND_MOVE) {
+                        // 1. 이동 가능한 목표 칸을 터치한 경우 -> 이동 실행
+                        val moveOption = validMoves.find { it.target == tappedPos }
+                        if (moveOption != null && selectedPiece != null) {
+                            onUpdateState(WallGoEngine.applyMove(state, selectedPiece.id, moveOption))
+                            return@WallGoBoardCanvas
+                        }
+                        // 2. 내 기물을 터치한 경우 -> 선택 전환
+                        val myPiece = state.pieces.find { it.pos == tappedPos && it.owner == state.currentPlayer }
+                        if (myPiece != null) {
+                            onUpdateState(
+                                state.copy(
+                                    selectedPieceId = myPiece.id,
+                                    statusMessage = "${state.currentPlayer + 1}P: 이동할 위치를 선택하세요."
+                                )
                             )
-                        )
-                    }
-                } else if (state.phase == TurnPhase.PLACE_WALL && selectedPiece != null) {
-                    // 벽 설치 단계: 이동한 말의 인접 칸을 터치하면 그 사이 경계에 벽 설치
-                    val dr = abs(tappedPos.r - selectedPiece.pos.r)
-                    val dc = abs(tappedPos.c - selectedPiece.pos.c)
-                    if (dr + dc == 1) {
-                        val targetWall = Wall.of(selectedPiece.pos, tappedPos)
-                        if (targetWall in availableWalls) {
-                            onUpdateState(WallGoEngine.applyPlaceWall(state, targetWall))
+                        }
+                    } else if (state.phase == TurnPhase.PLACE_WALL && selectedPiece != null) {
+                        // 벽 설치 단계: 이동한 말의 인접 칸을 터치하면 그 사이 경계에 벽 설치
+                        val dr = abs(tappedPos.r - selectedPiece.pos.r)
+                        val dc = abs(tappedPos.c - selectedPiece.pos.c)
+                        if (dr + dc == 1) {
+                            val targetWall = Wall.of(selectedPiece.pos, tappedPos)
+                            if (targetWall in availableWalls) {
+                                onUpdateState(WallGoEngine.applyPlaceWall(state, targetWall))
+                            }
                         }
                     }
                 }
-            }
-        )
+            )
+        }
 
         // 하단 컨트롤 영역 (벽 부수기 스킬 버튼 및 규칙 요약)
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (state.config.allowWallBreak && !isCurrentAi && state.phase == TurnPhase.SELECT_AND_MOVE) {
                 val alreadyUsed = state.wallBreakUsed[state.currentPlayer]
@@ -490,13 +515,15 @@ fun GameScreen(
                             alreadyUsed -> "벽 부수기 사용 완료"
                             state.wallBreakModeActive -> "벽 부수기 활성화됨 (취소하려면 클릭)"
                             else -> "특수 스킬: 벽 부수기 사용 (1회)"
-                        }
+                        },
+                        fontSize = 13.sp
                     )
                 }
             } else {
                 Text(
                     text = "■ 사각 말: 직진 1~2칸  |  ● 원형 말: 1칸 직진 후 90도 꺾어 1칸",
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
                 )
             }
@@ -521,7 +548,6 @@ fun WallGoBoardCanvas(
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
             .aspectRatio(1f)
             .clip(RoundedCornerShape(16.dp))
             .background(boardBgColor)
