@@ -309,38 +309,51 @@ fun GameScreen(
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
 
-    // 최신 state와 콜백을 항상 참조하도록 rememberUpdatedState 사용
-    val currentState by rememberUpdatedState(state)
-    val currentOnUpdate by rememberUpdatedState(onUpdateState)
+    // AI가 고른 벽을 기억해 두는 상태 변수
+    var pendingAiWall by remember { mutableStateOf<Wall?>(null) }
 
-    // 키에서 state.phase를 제외하여 이동 후 PLACE_WALL로 바뀌어도 코루틴이 중간에 취소되지 않도록 보장!
-    LaunchedEffect(state.currentPlayer, state.placementQueue.size, isCurrentAi) {
-        if (!isCurrentAi) return@LaunchedEffect
-
-        val s = currentState
-        if (s.phase == TurnPhase.PLACEMENT) {
+    // [1단계] AI 말 배치 전용 Effect
+    LaunchedEffect(state.phase, state.currentPlayer, state.placementQueue.size) {
+        if (isCurrentAi && state.phase == TurnPhase.PLACEMENT) {
             delay(450)
-            val pos = WallGoBot.choosePlacementPos(s)
+            val pos = WallGoBot.choosePlacementPos(state)
             if (pos != null) {
-                currentOnUpdate(WallGoEngine.applyPlacement(s, pos))
+                onUpdateState(WallGoEngine.applyPlacement(state, pos))
             }
-        } else if (s.phase == TurnPhase.SELECT_AND_MOVE) {
-            delay(550)
-            val action = WallGoBot.chooseBestAction(s)
-            if (action != null) {
-                // 1단계: AI 말 이동 적용 및 화면 갱신
-                val afterMove = WallGoEngine.applyMove(s, action.pieceId, action.moveOption)
-                currentOnUpdate(afterMove)
+        }
+    }
 
-                // 2단계: 벽 설치가 가능한 상태라면 0.45초 후 반드시 벽 설치 적용
-                if (afterMove.phase == TurnPhase.PLACE_WALL) {
-                    delay(450)
-                    val wallToBuild = action.wallToPlace
-                        ?: WallGoEngine.getAvailableWallsAround(afterMove, action.moveOption.target).firstOrNull()
-                    if (wallToBuild != null) {
-                        currentOnUpdate(WallGoEngine.applyPlaceWall(afterMove, wallToBuild))
-                    }
-                }
+    // [2단계] AI 말 이동 전용 Effect
+    LaunchedEffect(state.phase, state.currentPlayer) {
+        if (isCurrentAi && state.phase == TurnPhase.SELECT_AND_MOVE) {
+            delay(550)
+            val action = WallGoBot.chooseBestAction(state)
+            if (action != null) {
+                pendingAiWall = action.wallToPlace
+                val afterMove = WallGoEngine.applyMove(state, action.pieceId, action.moveOption)
+                onUpdateState(afterMove)
+            }
+        }
+    }
+
+    // [3단계] AI 벽 설치 전용 Effect (이동 완료 후 PLACE_WALL 상태 진입 시 독립 실행)
+    LaunchedEffect(state.phase, state.currentPlayer, state.selectedPieceId) {
+        if (isCurrentAi && state.phase == TurnPhase.PLACE_WALL) {
+            delay(450)
+            val movedPiece = state.pieces.find { it.id == state.selectedPieceId }
+            val available = if (movedPiece != null) {
+                WallGoEngine.getAvailableWallsAround(state, movedPiece.pos)
+            } else {
+                emptyList()
+            }
+            val wallToPlace = if (pendingAiWall != null && pendingAiWall in available) {
+                pendingAiWall
+            } else {
+                available.firstOrNull()
+            }
+            pendingAiWall = null
+            if (wallToPlace != null) {
+                onUpdateState(WallGoEngine.applyPlaceWall(state, wallToPlace))
             }
         }
     }
