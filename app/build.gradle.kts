@@ -27,7 +27,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // GitHub Actions에서 서명 없이도 bundleRelease가 성공하도록 debug 키로 임시 서명 설정
             signingConfig = signingConfigs.getByName("debug")
         }
     }
