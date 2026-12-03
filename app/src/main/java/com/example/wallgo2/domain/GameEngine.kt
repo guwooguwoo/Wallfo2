@@ -85,6 +85,7 @@ data class MoveOption(
  * 턴 진행 단계
  */
 enum class TurnPhase {
+    PLACEMENT,       // 0단계: 게임 시작 전 플레이어가 직접 말 배치
     SELECT_AND_MOVE, // 1단계: 기물 선택 후 1칸 이상 이동
     PLACE_WALL,      // 2단계: 이동한 기물 상하좌우 인접 면에 벽 설치
     GAME_OVER        // 게임 종료
@@ -98,7 +99,8 @@ data class GameState(
     val pieces: List<Piece>,
     val walls: Map<Wall, Int>, // Wall -> 설치한 플레이어 인덱스 (0, 1, 2)
     val currentPlayer: Int = 0,
-    val phase: TurnPhase = TurnPhase.SELECT_AND_MOVE,
+    val phase: TurnPhase = TurnPhase.PLACEMENT,
+    val placementQueue: List<Pair<Int, PieceShape>> = emptyList(), // 남은 배치 순서 및 기물 모양
     val selectedPieceId: Int? = null,
     val wallBreakUsed: List<Boolean>, // 플레이어별 벽 부수기 사용 여부
     val wallBreakModeActive: Boolean = false, // 현재 턴에 벽 부수기 버튼 활성화 여부
@@ -120,60 +122,99 @@ object WallGoEngine {
     )
 
     /**
-     * 설정에 따른 초기 게임 상태 생성
+     * 설정에 따른 초기 게임 상태 생성 (빈 보드 + 스네이크 배치 큐 생성)
      */
     fun createInitialState(config: GameConfig): GameState {
-        val pieces = mutableListOf<Piece>()
-        var idCounter = 1
-
-        if (config.playerCount == 2) {
-            // 2인전: 각 플레이어당 사각 2개 + 원형 2개 (대칭 배치)
-            val p0Coords = listOf(
-                Pos(1, 1) to PieceShape.SQUARE,
-                Pos(1, 5) to PieceShape.CIRCLE,
-                Pos(5, 1) to PieceShape.CIRCLE,
-                Pos(5, 5) to PieceShape.SQUARE
-            )
-            val p1Coords = listOf(
-                Pos(2, 2) to PieceShape.CIRCLE,
-                Pos(2, 4) to PieceShape.SQUARE,
-                Pos(4, 2) to PieceShape.SQUARE,
-                Pos(4, 4) to PieceShape.CIRCLE
-            )
-            p0Coords.forEach { (pos, shape) -> pieces.add(Piece(idCounter++, 0, shape, pos)) }
-            p1Coords.forEach { (pos, shape) -> pieces.add(Piece(idCounter++, 1, shape, pos)) }
+        // 플레이어별 보유 기물 목록
+        val playerShapes = if (config.playerCount == 2) {
+            listOf(PieceShape.SQUARE, PieceShape.CIRCLE, PieceShape.SQUARE, PieceShape.CIRCLE)
         } else {
-            // 3인전: 각 플레이어당 말 3개씩 (총 9개 균형 배치)
-            val p0Coords = listOf(
-                Pos(1, 3) to PieceShape.SQUARE,
-                Pos(2, 1) to PieceShape.CIRCLE,
-                Pos(2, 5) to PieceShape.SQUARE
-            )
-            val p1Coords = listOf(
-                Pos(5, 1) to PieceShape.SQUARE,
-                Pos(3, 2) to PieceShape.CIRCLE,
-                Pos(5, 4) to PieceShape.CIRCLE
-            )
-            val p2Coords = listOf(
-                Pos(5, 5) to PieceShape.SQUARE,
-                Pos(3, 4) to PieceShape.CIRCLE,
-                Pos(4, 3) to PieceShape.SQUARE
-            )
-            p0Coords.forEach { (pos, shape) -> pieces.add(Piece(idCounter++, 0, shape, pos)) }
-            p1Coords.forEach { (pos, shape) -> pieces.add(Piece(idCounter++, 1, shape, pos)) }
-            p2Coords.forEach { (pos, shape) -> pieces.add(Piece(idCounter++, 2, shape, pos)) }
+            listOf(PieceShape.SQUARE, PieceShape.CIRCLE, PieceShape.SQUARE)
         }
 
-        val initialState = GameState(
+        // 공정성을 위한 스네이크 드래프트 방식 배치 순서 생성
+        // 2인전: 0, 1, 1, 0, 0, 1, 1, 0
+        // 3인전: 0, 1, 2, 2, 1, 0, 0, 1, 2
+        val queue = mutableListOf<Pair<Int, PieceShape>>()
+        val rounds = playerShapes.size
+        for (round in 0 until rounds) {
+            val shape = playerShapes[round]
+            val order = if (round % 2 == 0) {
+                (0 until config.playerCount).toList()
+            } else {
+                (config.playerCount - 1 downTo 0).toList()
+            }
+            for (p in order) {
+                queue.add(p to shape)
+            }
+        }
+
+        val firstPlayer = queue.first().first
+        val firstShapeLabel = if (queue.first().second == PieceShape.SQUARE) "사각 말(■)" else "원형 말(●)"
+        val isAi = config.playerControls[firstPlayer] == PlayerControl.AI
+
+        return GameState(
             config = config,
-            pieces = pieces,
+            pieces = emptyList(),
             walls = emptyMap(),
-            currentPlayer = 0,
-            phase = TurnPhase.SELECT_AND_MOVE,
+            currentPlayer = firstPlayer,
+            phase = TurnPhase.PLACEMENT,
+            placementQueue = queue,
             wallBreakUsed = List(config.playerCount) { false },
-            statusMessage = "1P 차례: 이동할 말을 선택하세요."
+            scores = List(config.playerCount) { 0 },
+            statusMessage = if (isAi) {
+                "${firstPlayer + 1}P (AI) 말 배치 중..."
+            } else {
+                "${firstPlayer + 1}P: 빈 칸을 눌러 $firstShapeLabel 을 배치하세요. (남은 말 ${queue.count { it.first == firstPlayer }}개)"
+            }
         )
-        return updateScoresAndCheckEnd(initialState)
+    }
+
+    /**
+     * 초기 배치 단계에서 빈 칸에 기물 배치
+     */
+    fun applyPlacement(state: GameState, pos: Pos): GameState {
+        if (state.phase != TurnPhase.PLACEMENT || state.placementQueue.isEmpty()) return state
+        if (!pos.isValid() || state.pieces.any { it.pos == pos }) return state
+
+        val (playerIdx, shape) = state.placementQueue.first()
+        val newPiece = Piece(
+            id = state.pieces.size + 1,
+            owner = playerIdx,
+            shape = shape,
+            pos = pos
+        )
+        val updatedPieces = state.pieces + newPiece
+        val remainingQueue = state.placementQueue.drop(1)
+
+        // 모든 말 배치가 끝났으면 본 게임(SELECT_AND_MOVE) 시작
+        if (remainingQueue.isEmpty()) {
+            val isFirstMoveAi = state.config.playerControls[0] == PlayerControl.AI
+            val startedState = state.copy(
+                pieces = updatedPieces,
+                placementQueue = emptyList(),
+                currentPlayer = 0,
+                phase = TurnPhase.SELECT_AND_MOVE,
+                statusMessage = if (isFirstMoveAi) "배치 완료! 1P (AI) 생각 중..." else "배치 완료! 1P 차례: 이동할 말을 선택하세요."
+            )
+            return updateScoresAndCheckEnd(startedState)
+        }
+
+        val nextPlayer = remainingQueue.first().first
+        val nextShapeLabel = if (remainingQueue.first().second == PieceShape.SQUARE) "사각 말(■)" else "원형 말(●)"
+        val isNextAi = state.config.playerControls[nextPlayer] == PlayerControl.AI
+        val leftCount = remainingQueue.count { it.first == nextPlayer }
+
+        return state.copy(
+            pieces = updatedPieces,
+            placementQueue = remainingQueue,
+            currentPlayer = nextPlayer,
+            statusMessage = if (isNextAi) {
+                "${nextPlayer + 1}P (AI) 말 배치 중..."
+            } else {
+                "${nextPlayer + 1}P: 빈 칸을 눌러 $nextShapeLabel 을 배치하세요. (남은 말 ${leftCount}개)"
+            }
+        )
     }
 
     /**
