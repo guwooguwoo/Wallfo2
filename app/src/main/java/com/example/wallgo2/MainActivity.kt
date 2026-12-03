@@ -321,31 +321,47 @@ fun GameScreen(
     onUpdateState: (GameState) -> Unit,
     onExitToLobby: () -> Unit
 ) {
-    // AI 턴 자동 실행 코루틴 (말 배치 단계 + 본 게임 이동/벽 설치 모두 지원)
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
 
+    // 단계(phase)가 바뀔 때마다 각 단계에 맞는 AI 행동을 안정적으로 순차 실행
     LaunchedEffect(state.currentPlayer, state.phase, state.placementQueue.size) {
         if (!isCurrentAi) return@LaunchedEffect
 
-        if (state.phase == TurnPhase.PLACEMENT) {
-            delay(450)
-            val pos = WallGoBot.choosePlacementPos(state)
-            if (pos != null) {
-                onUpdateState(WallGoEngine.applyPlacement(state, pos))
-            }
-        } else if (state.phase == TurnPhase.SELECT_AND_MOVE) {
-            delay(550) // 자연스러운 봇 사고 시간 연출
-            val action = WallGoBot.chooseBestAction(state)
-            if (action != null) {
-                val afterMove = WallGoEngine.applyMove(state, action.pieceId, action.moveOption)
-                onUpdateState(afterMove)
-                if (action.wallToPlace != null && afterMove.phase == TurnPhase.PLACE_WALL) {
-                    delay(400)
-                    val afterWall = WallGoEngine.applyPlaceWall(afterMove, action.wallToPlace)
-                    onUpdateState(afterWall)
+        when (state.phase) {
+            TurnPhase.PLACEMENT -> {
+                delay(450)
+                val pos = WallGoBot.choosePlacementPos(state)
+                if (pos != null) {
+                    onUpdateState(WallGoEngine.applyPlacement(state, pos))
                 }
             }
+            TurnPhase.SELECT_AND_MOVE -> {
+                delay(550)
+                val action = WallGoBot.chooseBestAction(state)
+                if (action != null) {
+                    val afterMove = WallGoEngine.applyMove(state, action.pieceId, action.moveOption)
+                    onUpdateState(afterMove)
+                }
+            }
+            TurnPhase.PLACE_WALL -> {
+                delay(450)
+                val movedPiece = state.pieces.find { it.id == state.selectedPieceId }
+                if (movedPiece != null) {
+                    val walls = WallGoEngine.getAvailableWallsAround(state, movedPiece.pos)
+                    if (walls.isNotEmpty()) {
+                        // 설치 가능한 벽 중 AI에게 가장 유리한 벽 선택
+                        val bestWall = walls.maxByOrNull { wall ->
+                            val simulated = WallGoEngine.applyPlaceWall(state, wall)
+                            val myScore = simulated.scores.getOrElse(state.currentPlayer) { 0 }
+                            val oppScore = simulated.scores.filterIndexed { i, _ -> i != state.currentPlayer }.maxOrNull() ?: 0
+                            (myScore - oppScore) * 10 + kotlin.random.Random.nextInt(3)
+                        } ?: walls.first()
+                        onUpdateState(WallGoEngine.applyPlaceWall(state, bestWall))
+                    }
+                }
+            }
+            TurnPhase.GAME_OVER -> Unit
         }
     }
 
@@ -445,7 +461,7 @@ fun GameScreen(
             modifier = Modifier.padding(vertical = 2.dp)
         )
 
-        // 중앙 7x7 벽바둑 보드판 (남은 세로 공간에 맞춰 자동으로 정사각형 크기 조절)
+        // 중앙 7x7 벽바둑 보드판
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -462,18 +478,15 @@ fun GameScreen(
                     if (isCurrentAi || state.phase == TurnPhase.GAME_OVER) return@WallGoBoardCanvas
 
                     if (state.phase == TurnPhase.PLACEMENT) {
-                        // 초기 말 배치 단계: 빈 칸을 터치하면 현재 순서의 말 배치
                         if (state.pieces.none { it.pos == tappedPos }) {
                             onUpdateState(WallGoEngine.applyPlacement(state, tappedPos))
                         }
                     } else if (state.phase == TurnPhase.SELECT_AND_MOVE) {
-                        // 1. 이동 가능한 목표 칸을 터치한 경우 -> 이동 실행
                         val moveOption = validMoves.find { it.target == tappedPos }
                         if (moveOption != null && selectedPiece != null) {
                             onUpdateState(WallGoEngine.applyMove(state, selectedPiece.id, moveOption))
                             return@WallGoBoardCanvas
                         }
-                        // 2. 내 기물을 터치한 경우 -> 선택 전환
                         val myPiece = state.pieces.find { it.pos == tappedPos && it.owner == state.currentPlayer }
                         if (myPiece != null) {
                             onUpdateState(
@@ -484,7 +497,6 @@ fun GameScreen(
                             )
                         }
                     } else if (state.phase == TurnPhase.PLACE_WALL && selectedPiece != null) {
-                        // 벽 설치 단계: 이동한 말의 인접 칸을 터치하면 그 사이 경계에 벽 설치
                         val dr = abs(tappedPos.r - selectedPiece.pos.r)
                         val dc = abs(tappedPos.c - selectedPiece.pos.c)
                         if (dr + dc == 1) {
@@ -700,7 +712,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallBar(
     color: Color,
     thickness: Float
 ) {
-    val isVerticalWall = wall.a.r == wall.b.r // 좌우 인접 칸 사이의 세로 벽
+    val isVerticalWall = wall.a.r == wall.b.r
     val barLength = cellSize * 0.82f
 
     if (isVerticalWall) {
