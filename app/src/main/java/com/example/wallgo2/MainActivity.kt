@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import com.example.wallgo2.domain.*
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -310,43 +309,39 @@ fun GameScreen(
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
 
-    // 단계(phase)가 바뀔 때마다 AI의 다음 행동을 개별적으로 실행 (코루틴 취소 방지)
-    LaunchedEffect(state.currentPlayer, state.phase, state.placementQueue.size) {
+    // 최신 state와 콜백을 항상 참조하도록 rememberUpdatedState 사용
+    val currentState by rememberUpdatedState(state)
+    val currentOnUpdate by rememberUpdatedState(onUpdateState)
+
+    // 키에서 state.phase를 제외하여 이동 후 PLACE_WALL로 바뀌어도 코루틴이 중간에 취소되지 않도록 보장!
+    LaunchedEffect(state.currentPlayer, state.placementQueue.size, isCurrentAi) {
         if (!isCurrentAi) return@LaunchedEffect
 
-        when (state.phase) {
-            TurnPhase.PLACEMENT -> {
-                delay(450)
-                val pos = WallGoBot.choosePlacementPos(state)
-                if (pos != null) {
-                    onUpdateState(WallGoEngine.applyPlacement(state, pos))
-                }
+        val s = currentState
+        if (s.phase == TurnPhase.PLACEMENT) {
+            delay(450)
+            val pos = WallGoBot.choosePlacementPos(s)
+            if (pos != null) {
+                currentOnUpdate(WallGoEngine.applyPlacement(s, pos))
             }
-            TurnPhase.SELECT_AND_MOVE -> {
-                delay(550)
-                val action = WallGoBot.chooseBestAction(state)
-                if (action != null) {
-                    val afterMove = WallGoEngine.applyMove(state, action.pieceId, action.moveOption)
-                    onUpdateState(afterMove)
-                }
-            }
-            TurnPhase.PLACE_WALL -> {
-                delay(450)
-                val movedPiece = state.pieces.find { it.id == state.selectedPieceId }
-                if (movedPiece != null) {
-                    val walls = WallGoEngine.getAvailableWallsAround(state, movedPiece.pos)
-                    if (walls.isNotEmpty()) {
-                        val bestWall = walls.maxByOrNull { wall ->
-                            val simulated = WallGoEngine.applyPlaceWall(state, wall)
-                            val myScore = simulated.scores.getOrElse(state.currentPlayer) { 0 }
-                            val oppScore = simulated.scores.filterIndexed { i, _ -> i != state.currentPlayer }.maxOrNull() ?: 0
-                            (myScore - oppScore) * 10 + Random.nextInt(3)
-                        } ?: walls.first()
-                        onUpdateState(WallGoEngine.applyPlaceWall(state, bestWall))
+        } else if (s.phase == TurnPhase.SELECT_AND_MOVE) {
+            delay(550)
+            val action = WallGoBot.chooseBestAction(s)
+            if (action != null) {
+                // 1단계: AI 말 이동 적용 및 화면 갱신
+                val afterMove = WallGoEngine.applyMove(s, action.pieceId, action.moveOption)
+                currentOnUpdate(afterMove)
+
+                // 2단계: 벽 설치가 가능한 상태라면 0.45초 후 반드시 벽 설치 적용
+                if (afterMove.phase == TurnPhase.PLACE_WALL) {
+                    delay(450)
+                    val wallToBuild = action.wallToPlace
+                        ?: WallGoEngine.getAvailableWallsAround(afterMove, action.moveOption.target).firstOrNull()
+                    if (wallToBuild != null) {
+                        currentOnUpdate(WallGoEngine.applyPlaceWall(afterMove, wallToBuild))
                     }
                 }
             }
-            TurnPhase.GAME_OVER -> Unit
         }
     }
 
