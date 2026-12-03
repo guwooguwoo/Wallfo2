@@ -56,7 +56,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// 플레이어 고유 컬러 (1P: Red, 2P: Blue, 3P: Amber/Gold)
 val PlayerColors = listOf(
     Color(0xFFFF5252), // 1P
     Color(0xFF448AFF), // 2P
@@ -98,7 +97,6 @@ fun WallGo2App(
             var showExitAppDialog by remember { mutableStateOf(false) }
             var showBackToLobbyDialog by remember { mutableStateOf(false) }
 
-            // 시스템 뒤로가기 버튼 제어: 게임 중이면 메인 메뉴 확인, 로비면 앱 종료 확인
             BackHandler(enabled = true) {
                 if (gameState != null) {
                     showBackToLobbyDialog = true
@@ -107,7 +105,6 @@ fun WallGo2App(
                 }
             }
 
-            // 앱 종료 확인 팝업 (메인 메뉴에서 뒤로가기 시)
             if (showExitAppDialog) {
                 AlertDialog(
                     onDismissRequest = { showExitAppDialog = false },
@@ -131,7 +128,6 @@ fun WallGo2App(
                 )
             }
 
-            // 메인 메뉴 복귀 확인 팝업 (게임 중 뒤로가기 시)
             if (showBackToLobbyDialog) {
                 AlertDialog(
                     onDismissRequest = { showBackToLobbyDialog = false },
@@ -155,7 +151,6 @@ fun WallGo2App(
                 )
             }
 
-            // 상단 상태바 & 하단 내비게이션 바 영역 안전 패딩 적용
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -189,9 +184,6 @@ fun WallGo2App(
     }
 }
 
-/**
- * 게임 설정 및 로비 화면
- */
 @Composable
 fun LobbyScreen(
     isDarkTheme: Boolean,
@@ -212,7 +204,6 @@ fun LobbyScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 상단 헤더 & 테마 전환 버튼
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -237,7 +228,6 @@ fun LobbyScreen(
             }
         }
 
-        // 중앙 옵션 카드
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -250,7 +240,6 @@ fun LobbyScreen(
             ) {
                 Text("게임 설정", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
-                // 1. 인원수 선택 (2인 / 3인)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("참여 인원 (최대 3인)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -265,7 +254,6 @@ fun LobbyScreen(
                     }
                 }
 
-                // 2. 플레이어 구성 (사람 vs AI 봇)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("플레이어 구성", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Row(
@@ -311,7 +299,6 @@ fun LobbyScreen(
                     }
                 }
 
-                // 3. AI 난이도 선택
                 val hasAi = p2Control == PlayerControl.AI || (playerCount == 3 && p3Control == PlayerControl.AI)
                 if (hasAi) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -329,7 +316,6 @@ fun LobbyScreen(
                     }
                 }
 
-                // 4. 특수 규칙: 벽 부수기 허용 / 금지 모드
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -353,7 +339,6 @@ fun LobbyScreen(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // 하단 시작 버튼
         Button(
             onClick = {
                 val controls = if (playerCount == 2) {
@@ -380,9 +365,6 @@ fun LobbyScreen(
     }
 }
 
-/**
- * 실제 7x7 벽바둑 2 플레이 화면
- */
 @Composable
 fun GameScreen(
     state: GameState,
@@ -394,16 +376,13 @@ fun GameScreen(
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
 
-    // AI가 이동 전에 미리 계산해 둔 벽 위치를 저장
     var pendingAiWall by remember { mutableStateOf<Wall?>(null) }
 
-    // 승리 팝업 표시 제어 (게임 종료 시 자동으로 열리고, '보드판 보기'로 잠시 닫을 수 있음)
     var showWinDialog by remember { mutableStateOf(false) }
     LaunchedEffect(state.phase) {
         showWinDialog = state.phase == TurnPhase.GAME_OVER
     }
 
-    // 승리 결과 팝업 다이얼로그
     if (showWinDialog && state.phase == TurnPhase.GAME_OVER) {
         val winnerText = if (state.winnerIndices.isNotEmpty()) {
             state.winnerIndices.joinToString(", ") { idx ->
@@ -451,7 +430,6 @@ fun GameScreen(
 
                     HorizontalDivider()
 
-                    // 플레이어별 최종 영토 점수 요약
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -538,7 +516,7 @@ fun GameScreen(
         }
     }
 
-    // [3단계] AI 벽 설치 전용 코루틴 (이동 완료 후 PLACE_WALL 상태 진입 시 독립 실행)
+    // [3단계] AI 벽 설치 전용 코루틴
     LaunchedEffect(state.phase, state.currentPlayer, state.selectedPieceId) {
         if (isCurrentAi && state.phase == TurnPhase.PLACE_WALL) {
             delay(450)
@@ -583,7 +561,6 @@ fun GameScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // 상단 바 (로비 복귀, 재시작, 테마 전환)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -605,7 +582,6 @@ fun GameScreen(
             }
         }
 
-        // 플레이어별 점수판 & 상태 표시
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -647,7 +623,6 @@ fun GameScreen(
             }
         }
 
-        // 현재 진행 안내 배너 (게임 종료 후 팝업을 닫았을 때는 결과 팝업 다시 열기 버튼 제공)
         if (state.phase == TurnPhase.GAME_OVER) {
             TextButton(onClick = { showWinDialog = true }) {
                 Text(
@@ -666,7 +641,6 @@ fun GameScreen(
             )
         }
 
-        // 중앙 7x7 벽바둑 보드판
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -715,7 +689,6 @@ fun GameScreen(
             )
         }
 
-        // 하단 컨트롤 영역 (벽 부수기 스킬 버튼 및 규칙 요약)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -761,9 +734,6 @@ fun GameScreen(
     }
 }
 
-/**
- * 7x7 격자 보드, 기물(사각/원형), 벽, 이동 하이라이트를 그리는 커스텀 Canvas
- */
 @Composable
 fun WallGoBoardCanvas(
     state: GameState,
@@ -798,7 +768,6 @@ fun WallGoBoardCanvas(
             val cellSize = size.width / BOARD_SIZE.toFloat()
             val gap = cellSize * 0.08f
 
-            // 1. 7x7 기본 타일 그리기
             for (r in 0 until BOARD_SIZE) {
                 for (c in 0 until BOARD_SIZE) {
                     val left = c * cellSize + gap / 2f
@@ -821,7 +790,6 @@ fun WallGoBoardCanvas(
                 }
             }
 
-            // 2. 이동 가능한 목표 칸 하이라이트
             for (move in validMoves) {
                 val center = Offset(
                     (move.target.c + 0.5f) * cellSize,
@@ -840,7 +808,6 @@ fun WallGoBoardCanvas(
                 )
             }
 
-            // 3. 벽 설치 가능 위치 가이드 (반투명 바)
             for (wall in availableWalls) {
                 drawWallBar(
                     wall = wall,
@@ -850,7 +817,6 @@ fun WallGoBoardCanvas(
                 )
             }
 
-            // 4. 이미 설치된 벽 그리기
             for ((wall, owner) in state.walls) {
                 drawWallBar(
                     wall = wall,
@@ -860,7 +826,6 @@ fun WallGoBoardCanvas(
                 )
             }
 
-            // 5. 기물(사각 말 / 원형 말) 그리기
             for (piece in state.pieces) {
                 val center = Offset(
                     (piece.pos.c + 0.5f) * cellSize,
@@ -917,7 +882,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallBar(
     color: Color,
     thickness: Float
 ) {
-    val isVerticalWall = wall.a.r == wall.b.r // 좌우 인접 칸 사이의 세로 벽
+    val isVerticalWall = wall.a.r == wall.b.r
     val barLength = cellSize * 0.82f
 
     if (isVerticalWall) {
