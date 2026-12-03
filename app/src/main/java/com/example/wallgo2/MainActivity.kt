@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.example.wallgo2.domain.*
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +53,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// 플레이어 고유 컬러 (1P: Red, 2P: Blue, 3P: Amber/Gold)
 val PlayerColors = listOf(
     Color(0xFFFF5252), // 1P
     Color(0xFF448AFF), // 2P
@@ -91,7 +91,6 @@ fun WallGo2App(
         ) {
             var gameState by remember { mutableStateOf<GameState?>(null) }
 
-            // 상단 상태바 & 하단 내비게이션 바 영역 안전 패딩 적용
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -119,9 +118,6 @@ fun WallGo2App(
     }
 }
 
-/**
- * 게임 설정 및 로비 화면
- */
 @Composable
 fun LobbyScreen(
     isDarkTheme: Boolean,
@@ -142,7 +138,6 @@ fun LobbyScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 상단 헤더 & 테마 전환 버튼
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -167,7 +162,6 @@ fun LobbyScreen(
             }
         }
 
-        // 중앙 옵션 카드
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -180,7 +174,6 @@ fun LobbyScreen(
             ) {
                 Text("게임 설정", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
-                // 1. 인원수 선택 (2인 / 3인)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("참여 인원 (최대 3인)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -195,7 +188,6 @@ fun LobbyScreen(
                     }
                 }
 
-                // 2. 플레이어 구성 (사람 vs AI 봇)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("플레이어 구성", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Row(
@@ -241,7 +233,6 @@ fun LobbyScreen(
                     }
                 }
 
-                // 3. AI 난이도 선택
                 val hasAi = p2Control == PlayerControl.AI || (playerCount == 3 && p3Control == PlayerControl.AI)
                 if (hasAi) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -259,7 +250,6 @@ fun LobbyScreen(
                     }
                 }
 
-                // 4. 특수 규칙: 벽 부수기 허용 / 금지 모드
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -283,7 +273,6 @@ fun LobbyScreen(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // 하단 시작 버튼
         Button(
             onClick = {
                 val controls = if (playerCount == 2) {
@@ -310,9 +299,6 @@ fun LobbyScreen(
     }
 }
 
-/**
- * 실제 7x7 벽바둑 2 플레이 화면
- */
 @Composable
 fun GameScreen(
     state: GameState,
@@ -324,7 +310,7 @@ fun GameScreen(
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
 
-    // 단계(phase)가 바뀔 때마다 각 단계에 맞는 AI 행동을 안정적으로 순차 실행
+    // 단계(phase)가 바뀔 때마다 AI의 다음 행동을 개별적으로 실행 (코루틴 취소 방지)
     LaunchedEffect(state.currentPlayer, state.phase, state.placementQueue.size) {
         if (!isCurrentAi) return@LaunchedEffect
 
@@ -350,12 +336,11 @@ fun GameScreen(
                 if (movedPiece != null) {
                     val walls = WallGoEngine.getAvailableWallsAround(state, movedPiece.pos)
                     if (walls.isNotEmpty()) {
-                        // 설치 가능한 벽 중 AI에게 가장 유리한 벽 선택
                         val bestWall = walls.maxByOrNull { wall ->
                             val simulated = WallGoEngine.applyPlaceWall(state, wall)
                             val myScore = simulated.scores.getOrElse(state.currentPlayer) { 0 }
                             val oppScore = simulated.scores.filterIndexed { i, _ -> i != state.currentPlayer }.maxOrNull() ?: 0
-                            (myScore - oppScore) * 10 + kotlin.random.Random.nextInt(3)
+                            (myScore - oppScore) * 10 + Random.nextInt(3)
                         } ?: walls.first()
                         onUpdateState(WallGoEngine.applyPlaceWall(state, bestWall))
                     }
@@ -388,7 +373,6 @@ fun GameScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // 상단 바 (로비 복귀, 재시작, 테마 전환)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -410,7 +394,6 @@ fun GameScreen(
             }
         }
 
-        // 플레이어별 점수판 & 상태 표시
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -452,7 +435,6 @@ fun GameScreen(
             }
         }
 
-        // 현재 진행 안내 배너
         Text(
             text = state.statusMessage,
             fontSize = 14.sp,
@@ -461,7 +443,6 @@ fun GameScreen(
             modifier = Modifier.padding(vertical = 2.dp)
         )
 
-        // 중앙 7x7 벽바둑 보드판
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -510,7 +491,6 @@ fun GameScreen(
             )
         }
 
-        // 하단 컨트롤 영역 (벽 부수기 스킬 버튼 및 규칙 요약)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -556,9 +536,6 @@ fun GameScreen(
     }
 }
 
-/**
- * 7x7 격자 보드, 기물(사각/원형), 벽, 이동 하이라이트를 그리는 커스텀 Canvas
- */
 @Composable
 fun WallGoBoardCanvas(
     state: GameState,
@@ -593,7 +570,6 @@ fun WallGoBoardCanvas(
             val cellSize = size.width / BOARD_SIZE.toFloat()
             val gap = cellSize * 0.08f
 
-            // 1. 7x7 기본 타일 그리기
             for (r in 0 until BOARD_SIZE) {
                 for (c in 0 until BOARD_SIZE) {
                     val left = c * cellSize + gap / 2f
@@ -616,7 +592,6 @@ fun WallGoBoardCanvas(
                 }
             }
 
-            // 2. 이동 가능한 목표 칸 하이라이트
             for (move in validMoves) {
                 val center = Offset(
                     (move.target.c + 0.5f) * cellSize,
@@ -635,7 +610,6 @@ fun WallGoBoardCanvas(
                 )
             }
 
-            // 3. 벽 설치 가능 위치 가이드 (점선/반투명 바)
             for (wall in availableWalls) {
                 drawWallBar(
                     wall = wall,
@@ -645,7 +619,6 @@ fun WallGoBoardCanvas(
                 )
             }
 
-            // 4. 이미 설치된 벽 그리기
             for ((wall, owner) in state.walls) {
                 drawWallBar(
                     wall = wall,
@@ -655,7 +628,6 @@ fun WallGoBoardCanvas(
                 )
             }
 
-            // 5. 기물(사각 말 / 원형 말) 그리기
             for (piece in state.pieces) {
                 val center = Offset(
                     (piece.pos.c + 0.5f) * cellSize,
