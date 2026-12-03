@@ -254,7 +254,7 @@ fun LobbyScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("참여 인원 (최대 3인)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(2 to "2인전 (각 4말)", 3 to "3인전 (각 3말)").forEach { (count, label) ->
+                        listOf(2 to "2인전 (각 4말)", 3 to "3인전 (각 2말)").forEach { (count, label) ->
                             FilterChip(
                                 selected = playerCount == count,
                                 onClick = { playerCount = count },
