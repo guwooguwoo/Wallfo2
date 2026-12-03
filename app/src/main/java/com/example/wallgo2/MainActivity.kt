@@ -313,6 +313,14 @@ fun LobbyScreen(
 /**
  * 실제 7x7 벽바둑 2 플레이 화면
  */
+@Composable
+fun GameScreen(
+    state: GameState,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    onUpdateState: (GameState) -> Unit,
+    onExitToLobby: () -> Unit
+) {
     // AI 턴 자동 실행 코루틴 (말 배치 단계 + 본 게임 이동/벽 설치 모두 지원)
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
