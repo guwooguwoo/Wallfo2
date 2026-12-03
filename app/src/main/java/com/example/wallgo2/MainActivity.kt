@@ -309,10 +309,9 @@ fun GameScreen(
     val isCurrentAi = state.phase != TurnPhase.GAME_OVER &&
             state.config.playerControls[state.currentPlayer] == PlayerControl.AI
 
-    // AI가 고른 벽을 기억해 두는 상태 변수
     var pendingAiWall by remember { mutableStateOf<Wall?>(null) }
 
-    // [1단계] AI 말 배치 전용 Effect
+    // [1단계] AI 초기 말 배치 전용 코루틴
     LaunchedEffect(state.phase, state.currentPlayer, state.placementQueue.size) {
         if (isCurrentAi && state.phase == TurnPhase.PLACEMENT) {
             delay(450)
@@ -323,7 +322,7 @@ fun GameScreen(
         }
     }
 
-    // [2단계] AI 말 이동 전용 Effect
+    // [2단계] AI 말 이동 전용 코루틴
     LaunchedEffect(state.phase, state.currentPlayer) {
         if (isCurrentAi && state.phase == TurnPhase.SELECT_AND_MOVE) {
             delay(550)
@@ -336,7 +335,7 @@ fun GameScreen(
         }
     }
 
-    // [3단계] AI 벽 설치 전용 Effect (이동 완료 후 PLACE_WALL 상태 진입 시 독립 실행)
+    // [3단계] AI 벽 설치 전용 코루틴
     LaunchedEffect(state.phase, state.currentPlayer, state.selectedPieceId) {
         if (isCurrentAi && state.phase == TurnPhase.PLACE_WALL) {
             delay(450)
