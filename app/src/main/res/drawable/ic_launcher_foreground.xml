@@ -1,1 +1,53 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
 
+    <!-- 배경 격자 라인 (은은한 보드 느낌) -->
+    <path
+        android:pathData="M54,24 L54,84 M24,54 L84,54"
+        android:strokeWidth="1.5"
+        android:strokeColor="#33FFFFFF" />
+
+    <!-- 중앙 십자 교차 벽 (붉은 벽 & 푸른 벽) -->
+    <!-- 세로 벽 (1P Red) -->
+    <path
+        android:fillColor="#FF5252"
+        android:pathData="M51.5,26 h5 a2.5,2.5 0 0 1 2.5,2.5 v51 a2.5,2.5 0 0 1 -2.5,2.5 h-5 a2.5,2.5 0 0 1 -2.5,-2.5 v-51 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+
+    <!-- 가로 벽 (2P Blue) -->
+    <path
+        android:fillColor="#448AFF"
+        android:pathData="M26,51.5 h56 a2.5,2.5 0 0 1 2.5,2.5 v5 a2.5,2.5 0 0 1 -2.5,2.5 h-56 a2.5,2.5 0 0 1 -2.5,-2.5 v-5 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+
+    <!-- 벽 교차점 하이라이트 (3P Amber/Gold 코어) -->
+    <path
+        android:fillColor="#FFD740"
+        android:pathData="M50,50 h8 v8 h-8 z" />
+
+    <!-- 좌상단: 사각 말 (■ - 1P Red 기물) -->
+    <path
+        android:fillColor="#FF5252"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFF"
+        android:pathData="M31,31 h14 a3,3 0 0 1 3,3 v14 a3,3 0 0 1 -3,3 h-14 a3,3 0 0 1 -3,-3 v-14 a3,3 0 0 1 3,-3 z" />
+
+    <!-- 우하단: 원형 말 (● - 2P Blue 기물) -->
+    <path
+        android:fillColor="#448AFF"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFF"
+        android:pathData="M70,61 a9,9 0 1,0 0,18 a9,9 0 1,0 0,-18 z" />
+
+    <!-- 우상단: 미니 사각 기물 아이콘 (3P Gold 기물) -->
+    <path
+        android:fillColor="#FFD740"
+        android:pathData="M65,33 h10 a2,2 0 0 1 2,2 v10 a2,2 0 0 1 -2,2 h-10 a2,2 0 0 1 -2,-2 v-10 a2,2 0 0 1 2,-2 z" />
+
+    <!-- 좌하단: 미니 원형 기물 아이콘 (1P/2P 대비 포인트) -->
+    <path
+        android:fillColor="#E0E0E0"
+        android:pathData="M38,63 a7,7 0 1,0 0,14 a7,7 0 1,0 0,-14 z" />
+
+</vector>
