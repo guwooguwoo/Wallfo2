@@ -17,6 +17,45 @@ data class AiAction(
 object WallGoBot {
 
     /**
+     * 초기 배치 단계(PLACEMENT)에서 AI가 말을 놓을 최적의 빈 칸 선택
+     */
+    fun choosePlacementPos(state: GameState): Pos? {
+        val occupied = state.pieces.map { it.pos }.toSet()
+        val emptyCells = mutableListOf<Pos>()
+        for (r in 0 until BOARD_SIZE) {
+            for (c in 0 until BOARD_SIZE) {
+                val p = Pos(r, c)
+                if (p !in occupied) emptyCells.add(p)
+            }
+        }
+        if (emptyCells.isEmpty()) return null
+
+        if (state.config.aiDifficulty == AiDifficulty.EASY) {
+            return emptyCells.random(Random)
+        }
+
+        val aiPlayer = state.currentPlayer
+        // 중급/고급: 보드 중앙에 가깝고, 기존 말들과 너무 겹치거나 구석에 박히지 않는 전략적 위치 선호
+        return emptyCells.maxByOrNull { cell ->
+            val centerDist = kotlin.math.abs(cell.r - 3) + kotlin.math.abs(cell.c - 3)
+            var score = (6 - centerDist) * 2.0 // 중앙 선호도
+
+            // 가장자리(0열, 6열, 0행, 6행)는 기동성이 떨어지므로 감점
+            if (cell.r == 0 || cell.r == BOARD_SIZE - 1) score -= 2.5
+            if (cell.c == 0 || cell.c == BOARD_SIZE - 1) score -= 2.5
+
+            // 다른 말들과 적절한 거리(2~3칸) 유지 시 가산점
+            for (other in state.pieces) {
+                val dist = kotlin.math.abs(cell.r - other.pos.r) + kotlin.math.abs(cell.c - other.pos.c)
+                if (dist == 1) score -= 2.0
+                else if (dist in 2..3) score += 1.2
+            }
+
+            score + Random.nextDouble(-1.0, 1.0)
+        }
+    }
+
+    /**
      * 현재 게임 상태와 설정된 난이도에 맞춰 최적의 행동을 반환
      */
     fun chooseBestAction(state: GameState): AiAction? {
